@@ -1,0 +1,81 @@
+Downloading https://services.gradle.org/distributions/gradle-8.13-bin.zip
+..................................................................................................................................
+Unzipping /home/runner/.gradle/wrapper/dists/gradle-8.13-bin/5xuhj0ry160q40clulazy9h7d/gradle-8.13-bin.zip to /home/runner/.gradle/wrapper/dists/gradle-8.13-bin/5xuhj0ry160q40clulazy9h7d
+Set executable permissions for: /home/runner/.gradle/wrapper/dists/gradle-8.13-bin/5xuhj0ry160q40clulazy9h7d/gradle-8.13/bin/gradle
+
+Welcome to Gradle 8.13!
+
+Here are the highlights of this release:
+ - Daemon JVM auto-provisioning
+ - Enhancements for Scala plugin and JUnit testing
+ - Improvements for build authors and plugin developers
+
+For more details see https://docs.gradle.org/8.13/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.13/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+w: file:///home/runner/work/AustralSW/AustralSW/src/android/build.gradle.kts:15:24: 'getter for buildDir: File!' is deprecated. Deprecated in Java
+
+> Configure project :app
+WARNING: The option setting 'android.defaults.buildfeatures.buildconfig=true' is deprecated.
+The current default is 'false'.
+It will be removed in version 10.0 of the Android Gradle plugin.
+To keep using this feature, add the following to your module-level build.gradle files:
+    android.buildFeatures.buildConfig = true
+or from Android Studio, click: `Refactor` > `Migrate BuildConfig to Gradle Build Files`.
+w: file:///home/runner/work/AustralSW/AustralSW/src/android/app/build.gradle.kts:317:5: 'disabledRules: SetProperty<String>' is deprecated. not supported with ktlint 0.48+
+w: file:///home/runner/work/AustralSW/AustralSW/src/android/app/build.gradle.kts:317:5: 'disabledRules: SetProperty<String>' is deprecated. not supported with ktlint 0.48+
+
+> Task :app:buildKotlinToolingMetadata
+> Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preMainlineReleaseBuild UP-TO-DATE
+> Task :app:dataBindingMergeDependencyArtifactsMainlineRelease
+> Task :app:generateMainlineReleaseResValues
+> Task :app:extractMainlineReleaseSupportedLocales
+> Task :app:generateMainlineReleaseLocaleConfig
+> Task :app:generateMainlineReleaseResources
+> Task :app:packageMainlineReleaseResources
+> Task :app:processMainlineReleaseNavigationResources
+> Task :app:mergeMainlineReleaseResources
+> Task :app:generateMainlineReleaseBuildConfig
+> Task :app:parseMainlineReleaseLocalResources
+> Task :app:generateSafeArgsMainlineRelease
+> Task :app:dataBindingGenBaseClassesMainlineRelease
+> Task :app:checkMainlineReleaseAarMetadata
+> Task :app:compileMainlineReleaseNavigationResources
+> Task :app:mapMainlineReleaseSourceSetPaths
+> Task :app:createMainlineReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksMainlineRelease
+> Task :app:processMainlineReleaseMainManifest
+> Task :app:processMainlineReleaseManifest
+> Task :app:preMainlineReleaseUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileMainlineRelease
+> Task :app:javaPreCompileMainlineReleaseUnitTest
+> Task :app:processMainlineReleaseManifestForPackage
+> Task :app:processMainlineReleaseResources
+> Task :app:compileMainlineReleaseKotlin
+e: file:///home/runner/work/AustralSW/AustralSW/src/android/app/src/main/java/dev/austral/ui/intro/IntroOverlay.kt:36:38 Unresolved reference: nativeKeyEvent
+e: file:///home/runner/work/AustralSW/AustralSW/src/android/app/src/main/java/dev/austral/ui/library/LibraryScreen.kt:60:38 Unresolved reference: nativeKeyEvent
+e: file:///home/runner/work/AustralSW/AustralSW/src/android/app/src/main/java/org/yuzu/yuzu_emu/NativeLibrary.kt:19:12 Unresolved reference: libsdl
+e: file:///home/runner/work/AustralSW/AustralSW/src/android/app/src/main/java/org/yuzu/yuzu_emu/NativeLibrary.kt:72:13 Unresolved reference: SDL
+
+> Task :app:compileMainlineReleaseKotlin FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileMainlineReleaseKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 2m 11s
+26 actionable tasks: 26 executed

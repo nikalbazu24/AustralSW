@@ -89,6 +89,12 @@ jobs:
             austral-native-${{ hashFiles('austral/EDEN_COMMIT') }}-
             austral-native-
 
+      - name: Compilar
+        timeout-minutes: 300
+        run: |
+          set -o pipefail
+          bash austral/ci/build-android.sh Release 2>&1 | tee build.log
+
       - name: Pruebas
         timeout-minutes: 60
         working-directory: src/android
@@ -96,12 +102,6 @@ jobs:
           set -o pipefail
           chmod +x gradlew
           ./gradlew --no-daemon :app:testMainlineReleaseUnitTest 2>&1 | tee ../../tests.log
-
-      - name: Compilar
-        timeout-minutes: 300
-        run: |
-          set -o pipefail
-          bash austral/ci/build-android.sh Release 2>&1 | tee build.log
 
       - name: Guardar caché de compilación
         if: always()

@@ -131,7 +131,7 @@ jobs:
       - name: Publicar registro del error
         if: (failure() || cancelled()) && github.event_name != 'pull_request'
         run: |
-          [ -f build.log ] || { [ -f tests.log ] && cp tests.log build.log; } || echo "(sin build.log: falló antes de compilar)" > build.log
+          if [ -f tests.log ]; then cp tests.log build.log; elif [ ! -f build.log ]; then echo "(sin build.log: falló antes de compilar)" > build.log; fi
           mkdir -p /tmp/logs && tail -n 400 build.log > /tmp/logs/build-tail.log
           grep -n -i -E "error|failed|fatal" build.log | tail -n 120 > /tmp/logs/errors.log || true
           cd /tmp/logs

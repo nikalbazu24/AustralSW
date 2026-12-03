@@ -13,6 +13,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -71,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.austral.ui.ambient.AmbientBackground
 import dev.austral.ui.common.AustralLogo
+import dev.austral.ui.input.KeyGate
 import dev.austral.ui.theme.AustralLook
 import dev.austral.ui.theme.LibraryView
 import dev.austral.ui.theme.LocalAustral
@@ -83,6 +87,9 @@ private fun cleanTitle(t: String) = t.replace("[\\t\\n\\r]+".toRegex(), " ").tri
 fun LibraryScreen(
     games: List<Game>,
     isReloading: Boolean,
+    refreshKey: Int,
+    initialFocusKey: String?,
+    onFocusKey: (String?) -> Unit,
     playSeconds: (Game) -> Long,
     lastPlayed: (Game) -> Long,
     onPlay: (Game) -> Unit,
@@ -92,12 +99,16 @@ fun LibraryScreen(
 ) {
     val look = LocalAustral.current
     val c = look.colors
-    val items = remember(games) {
+    val items = remember(games, refreshKey) {
         games.map { LibraryItem(it.path, cleanTitle(it.title), playSeconds(it), lastPlayed(it)) }
     }
-    var state by remember { mutableStateOf(LibraryState(items, view = look.ui.libraryView)) }
+    val now = remember(refreshKey) { System.currentTimeMillis() }
+    var state by remember { mutableStateOf(LibraryState(items, view = look.ui.libraryView).withFocusKey(initialFocusKey)) }
     LaunchedEffect(items) { state = state.withItems(items) }
     LaunchedEffect(state.view) { look.ui.updateLibraryView(state.view) }
+    LaunchedEffect(state.focused?.key) { onFocusKey(state.focused?.key) }
+    val gate = remember { KeyGate() }
+    val action = primaryAction(hasGames = items.isNotEmpty(), reloading = isReloading)
     val gameFor: (Int) -> Game? = { i -> games.getOrNull(i) }
 
     val gridState = rememberLazyGridState()
@@ -124,7 +135,8 @@ fun LibraryScreen(
             .onPreviewKeyEvent { ev ->
                 val code = ev.nativeKeyEvent.keyCode
                 val down = ev.type == KeyEventType.KeyDown
-                val up = ev.type == KeyEventType.KeyUp
+                if (down) gate.press(code)
+                val up = ev.type == KeyEventType.KeyUp && gate.release(code, ev.nativeKeyEvent.isCanceled)
                 when (code) {
                     AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { if (down) state = state.move(-1); true }
                     AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) state = state.move(1); true }
@@ -133,7 +145,14 @@ fun LibraryScreen(
                     AndroidKeyEvent.KEYCODE_BUTTON_L1 -> { if (down) state = state.cycleView(-1); true }
                     AndroidKeyEvent.KEYCODE_BUTTON_R1 -> { if (down) state = state.cycleView(1); true }
                     AndroidKeyEvent.KEYCODE_BUTTON_A, AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_DPAD_CENTER -> {
-                        if (up) gameFor(state.focus)?.let(onPlay); true
+                        if (up) {
+                            when (action) {
+                                PrimaryAction.Play -> gameFor(state.focus)?.let(onPlay)
+                                PrimaryAction.AddFolder -> onAddFolder()
+                                PrimaryAction.None -> Unit
+                            }
+                        }
+                        true
                     }
                     AndroidKeyEvent.KEYCODE_BUTTON_X -> { if (up) gameFor(state.focus)?.let(onDetails); true }
                     AndroidKeyEvent.KEYCODE_BUTTON_START -> { if (up) onSettings(); true }
@@ -142,14 +161,15 @@ fun LibraryScreen(
             }
     ) {
         AmbientBackground(theme = look.ui.theme, animate = look.ambient)
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val compact = isCompact(maxWidth.value)
         Column(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 14.dp),
+                .padding(start = if (compact) 16.dp else 32.dp, end = if (compact) 16.dp else 32.dp, top = 22.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Header(look, state.view, onSettings = onSettings, onView = { state = state.copy(view = it) })
+            Header(look, state.view, compact, onSettings = onSettings, onView = { state = state.copy(view = it) })
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (items.isEmpty()) {
                     EmptyLibrary(look, isReloading, onAddFolder)
@@ -157,16 +177,17 @@ fun LibraryScreen(
                     val sel = state.focused
                     val selGame = gameFor(state.focus)
                     when (state.view) {
-                        LibraryView.Grid -> GridView(look, games, state, gridState, sel, selGame,
+                        LibraryView.Grid -> GridView(look, games, state, gridState, sel, selGame, now,
                             onSelect = { state = state.select(it) }, onPlay = onPlay, onDetails = onDetails)
-                        LibraryView.List -> ListView(look, games, items, state, listState,
+                        LibraryView.List -> ListView(look, games, items, state, listState, now, compact,
                             onSelect = { state = state.select(it) }, onPlay = onPlay)
-                        LibraryView.Shelf -> ShelfView(look, games, state, shelfState, sel, selGame,
+                        LibraryView.Shelf -> ShelfView(look, games, state, shelfState, sel, selGame, now, compact,
                             onSelect = { state = state.select(it) }, onPlay = onPlay, onDetails = onDetails)
                     }
                 }
             }
-            Hints(look)
+            Hints(look, if (action == PrimaryAction.AddFolder) "Agregar carpeta" else "Jugar")
+        }
         }
     }
 }
@@ -199,15 +220,19 @@ fun Pill(text: String, look: AustralLook, filled: Boolean, height: Dp = 48.dp, o
 }
 
 @Composable
-private fun Header(look: AustralLook, view: LibraryView, onSettings: () -> Unit, onView: (LibraryView) -> Unit) {
+private fun Header(look: AustralLook, view: LibraryView, compact: Boolean, onSettings: () -> Unit, onView: (LibraryView) -> Unit) {
     val c = look.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    Row(
+        Modifier.fillMaxWidth().then(if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 20.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AustralLogo(c.accent, Modifier.size(28.dp))
-            Txt("Austral", look, 22.sp, weight = FontWeight.ExtraBold, display = true)
+            if (!compact) Txt("Austral", look, 22.sp, weight = FontWeight.ExtraBold, display = true)
         }
         Segmented(look, listOf("Biblioteca", "Ajustes"), selected = 0) { if (it == 1) onSettings() }
-        Spacer(Modifier.weight(1f))
+        if (!compact) Spacer(Modifier.weight(1f))
         Box(
             Modifier
                 .height(36.dp)
@@ -276,7 +301,7 @@ private fun ViewIcon(v: LibraryView, color: Color) {
 }
 
 @Composable
-private fun Hints(look: AustralLook) {
+private fun Hints(look: AustralLook, aLabel: String) {
     val c = look.colors
     @Composable
     fun key(k: String, round: Boolean) = Box(
@@ -288,7 +313,7 @@ private fun Hints(look: AustralLook) {
     ) { Txt(k, look, 11.sp, weight = FontWeight.Bold) }
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { key("L1", false); key("R1", false); Txt("Cambiar vista", look, 13.sp, c.muted) }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { key("A", true); Txt("Jugar", look, 13.sp, c.muted) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { key("A", true); Txt(aLabel, look, 13.sp, c.muted) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { key("X", true); Txt("Ficha", look, 13.sp, c.muted) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { key("+", true); Txt("Ajustes", look, 13.sp, c.muted) }
     }
@@ -310,8 +335,7 @@ private fun EmptyLibrary(look: AustralLook, isReloading: Boolean, onAddFolder: (
 }
 
 @Composable
-private fun Meta(look: AustralLook, item: LibraryItem?) {
-    val now = remember { System.currentTimeMillis() }
+private fun Meta(look: AustralLook, item: LibraryItem?, now: Long) {
     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
         Txt("Jugado ${formatPlayTime(item?.playSeconds ?: 0)}", look, 14.sp, look.colors.muted)
         Txt("Última vez: ${formatLastPlayed(item?.lastPlayedMillis ?: 0, now)}", look, 14.sp, look.colors.muted)
@@ -322,7 +346,7 @@ private fun Meta(look: AustralLook, item: LibraryItem?) {
 @Composable
 private fun GridView(
     look: AustralLook, games: List<Game>, state: LibraryState, gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
-    sel: LibraryItem?, selGame: Game?, onSelect: (Int) -> Unit, onPlay: (Game) -> Unit, onDetails: (Game) -> Unit
+    sel: LibraryItem?, selGame: Game?, now: Long, onSelect: (Int) -> Unit, onPlay: (Game) -> Unit, onDetails: (Game) -> Unit
 ) {
     val c = look.colors
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -352,7 +376,7 @@ private fun GridView(
                 )
             }
         }
-        Meta(look, sel)
+        Meta(look, sel, now)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Pill("Jugar", look, filled = true) { selGame?.let(onPlay) }
             Pill("Ficha del juego", look, filled = false) { selGame?.let(onDetails) }
@@ -363,16 +387,15 @@ private fun GridView(
 @Composable
 private fun ListView(
     look: AustralLook, games: List<Game>, items: List<LibraryItem>, state: LibraryState,
-    listState: androidx.compose.foundation.lazy.LazyListState, onSelect: (Int) -> Unit, onPlay: (Game) -> Unit
+    listState: androidx.compose.foundation.lazy.LazyListState, now: Long, compact: Boolean, onSelect: (Int) -> Unit, onPlay: (Game) -> Unit
 ) {
     val c = look.colors
-    val now = remember { System.currentTimeMillis() }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Spacer(Modifier.width(40.dp))
             Txt("Juego", look, 13.sp, c.muted, FontWeight.Bold, modifier = Modifier.weight(1f))
-            Txt("Jugado", look, 13.sp, c.muted, FontWeight.Bold, modifier = Modifier.width(100.dp))
-            Txt("Última vez", look, 13.sp, c.muted, FontWeight.Bold, modifier = Modifier.width(150.dp))
+            Txt("Jugado", look, 13.sp, c.muted, FontWeight.Bold, modifier = Modifier.width(if (compact) 64.dp else 100.dp))
+            if (!compact) Txt("Última vez", look, 13.sp, c.muted, FontWeight.Bold, modifier = Modifier.width(150.dp))
         }
         LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             itemsIndexed(games, key = { _, g -> g.path }) { i, g ->
@@ -392,8 +415,8 @@ private fun ListView(
                 ) {
                     GameCover(g, RoundedCornerShape(6.dp), Modifier.size(40.dp))
                     Txt(item?.title ?: "", look, 15.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Txt(formatPlayTime(item?.playSeconds ?: 0), look, 14.sp, c.muted, modifier = Modifier.width(100.dp))
-                    Txt(formatLastPlayed(item?.lastPlayedMillis ?: 0, now), look, 14.sp, c.muted, modifier = Modifier.width(150.dp))
+                    Txt(formatPlayTime(item?.playSeconds ?: 0), look, 14.sp, c.muted, modifier = Modifier.width(if (compact) 64.dp else 100.dp))
+                    if (!compact) Txt(formatLastPlayed(item?.lastPlayedMillis ?: 0, now), look, 14.sp, c.muted, modifier = Modifier.width(150.dp))
                 }
             }
         }
@@ -403,22 +426,35 @@ private fun ListView(
 @Composable
 private fun ShelfView(
     look: AustralLook, games: List<Game>, state: LibraryState, shelfState: androidx.compose.foundation.lazy.LazyListState,
-    sel: LibraryItem?, selGame: Game?, onSelect: (Int) -> Unit, onPlay: (Game) -> Unit, onDetails: (Game) -> Unit
+    sel: LibraryItem?, selGame: Game?, now: Long, compact: Boolean, onSelect: (Int) -> Unit, onPlay: (Game) -> Unit, onDetails: (Game) -> Unit
 ) {
     val c = look.colors
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            if (selGame != null) {
-                val shape = RoundedCornerShape(14.dp)
-                GameCover(selGame, shape, Modifier.fillMaxHeight(0.95f).aspectRatio(1f).border(3.dp, c.ring, shape), sheen = true)
+    val info: @Composable () -> Unit = {
+        Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Txt(sel?.title ?: "", look, if (compact) 26.sp else 34.sp, weight = FontWeight.ExtraBold, display = true, maxLines = 2)
+            Meta(look, sel, now)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Pill("Jugar", look, filled = true) { selGame?.let(onPlay) }
+                Pill("Ficha del juego", look, filled = false) { selGame?.let(onDetails) }
             }
-            Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Txt(sel?.title ?: "", look, 34.sp, weight = FontWeight.ExtraBold, display = true, maxLines = 2)
-                Meta(look, sel)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pill("Jugar", look, filled = true) { selGame?.let(onPlay) }
-                    Pill("Ficha del juego", look, filled = false) { selGame?.let(onDetails) }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (compact) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (selGame != null) {
+                    val shape = RoundedCornerShape(14.dp)
+                    GameCover(selGame, shape, Modifier.size(160.dp).border(3.dp, c.ring, shape), sheen = true)
                 }
+                info()
+            }
+        } else {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                if (selGame != null) {
+                    val shape = RoundedCornerShape(14.dp)
+                    GameCover(selGame, shape, Modifier.fillMaxHeight(0.95f).aspectRatio(1f).border(3.dp, c.ring, shape), sheen = true)
+                }
+                info()
             }
         }
         LazyRow(state = shelfState, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(4.dp)) {

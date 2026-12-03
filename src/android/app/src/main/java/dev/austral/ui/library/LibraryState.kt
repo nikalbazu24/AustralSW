@@ -31,6 +31,12 @@ data class LibraryState(
         return copy(view = all[Math.floorMod(view.ordinal + dir, all.size)])
     }
 
+    /** Selecciona el juego con esa clave, si existe. */
+    fun withFocusKey(key: String?): LibraryState {
+        val idx = if (key == null) -1 else items.indexOfFirst { it.key == key }
+        return if (idx >= 0) copy(focus = idx) else this
+    }
+
     /** Mantiene seleccionado el mismo juego cuando la lista cambia. */
     fun withItems(newItems: List<LibraryItem>): LibraryState {
         val key = focused?.key

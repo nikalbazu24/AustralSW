@@ -94,10 +94,12 @@ fun IntroOverlay(onDone: () -> Unit) {
             .focusable()
             .onKeyEvent {
                 val code = it.nativeKeyEvent.keyCode
-                if (it.type == KeyEventType.KeyUp && (code == AndroidKeyEvent.KEYCODE_BUTTON_A ||
-                        code == AndroidKeyEvent.KEYCODE_ENTER || code == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
-                        code == AndroidKeyEvent.KEYCODE_BUTTON_START)
-                ) { onDone(); true } else false
+                val handled = code == AndroidKeyEvent.KEYCODE_BUTTON_A || code == AndroidKeyEvent.KEYCODE_ENTER ||
+                    code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_BUTTON_START
+                // Se consume también la pulsación (KeyDown): así Android no genera un "centro" de respaldo
+                // que la biblioteca podría tomar como "jugar" al quitar la intro.
+                if (handled && it.type == KeyEventType.KeyUp) onDone()
+                handled
             }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { onDone() }
     ) {

@@ -27,32 +27,34 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import dev.austral.ui.theme.LocalAustral
-import dev.austral.ui.theme.coverColorFor
-import dev.austral.ui.theme.paletteFor
+import kotlinx.coroutines.CancellationException
 import org.yuzu.yuzu_emu.model.Game
-import org.yuzu.yuzu_emu.utils.GameIconUtils
 
 /** Portada del juego: su ícono real o, si no hay, el color del tema con una cordillera. */
 @Composable
 fun GameCover(game: Game, shape: Shape, modifier: Modifier = Modifier, sheen: Boolean = false) {
     val look = LocalAustral.current
-    val owner = LocalLifecycleOwner.current
-    val icon by produceState<ImageBitmap?>(initialValue = null, game.path, game.version) {
-        value = try {
-            GameIconUtils.getGameIcon(owner, game).asImageBitmap()
-        } catch (e: Exception) {
-            null
+    val icon by produceState<ImageBitmap?>(initialValue = CoverCache.peek(game)?.asImageBitmap(), game.path, game.version) {
+        if (value == null) {
+            value = try {
+                CoverCache.load(game)?.asImageBitmap()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
         }
     }
-    val fallback = Color(coverColorFor(paletteFor(look.ui.theme), game.path))
+    val fallback = look.colors.covers[Math.floorMod(game.path.hashCode(), look.colors.covers.size)]
     Box(modifier.clip(shape).background(fallback)) {
         val bmp = icon
         if (bmp != null) {
             Image(bmp, contentDescription = game.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = game.title }) {
                 val w = size.width
                 val h = size.height
                 val p = Path().apply {

@@ -58,7 +58,7 @@ jobs:
           cache: gradle
 
       - name: Herramientas
-        run: sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build
+        run: sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build glslang-tools
 
       - name: CMake 3.31.6 (la versión que pide Eden)
         run: |

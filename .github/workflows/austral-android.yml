@@ -60,6 +60,18 @@ jobs:
       - name: Herramientas
         run: sudo apt-get update -q && sudo apt-get install -y -q ccache ninja-build
 
+      - name: CMake 3.31.6 (la versión que pide Eden)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if yes | "$SDKM" --install "cmake;3.31.6" >/dev/null 2>&1 && [ -x "$ANDROID_HOME/cmake/3.31.6/bin/cmake" ]; then
+            echo "CMake 3.31.6 instalado desde el SDK"
+          else
+            pip install --user "cmake==3.31.6"
+            CM="$(python3 -c 'import cmake,os;print(os.path.join(cmake.CMAKE_BIN_DIR,".."))')"
+            echo "cmake.dir=$(realpath "$CM")" >> src/android/local.properties
+            echo "CMake 3.31.6 instalado con pip en $CM"
+          fi
+
       - name: Recuperar caché de compilación
         uses: actions/cache/restore@v4
         with:

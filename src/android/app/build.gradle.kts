@@ -46,9 +46,9 @@ android {
         compose = true // Austral: interfaz nueva en Jetpack Compose
     }
 
-    // Austral: compilador de Compose compatible con Kotlin 1.9.20
+    // Austral: compilador de Compose compatible con Kotlin 1.9.24
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.4"
+        kotlinCompilerExtensionVersion = "1.5.14"
     }
 
     compileOptions {

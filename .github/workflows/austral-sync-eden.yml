@@ -1,0 +1,75 @@
+# Trae el código de Eden al repositorio.
+# - Primera vez (no existe austral/EDEN_COMMIT): lo importa directo a main.
+# - Después: abre un Pull Request con los cambios nuevos de Eden.
+name: Austral · Sincronizar Eden
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1" # lunes 09:00 UTC
+  push:
+    branches: [main]
+    paths: [".github/workflows/austral-sync-eden.yml"]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-eden
+  cancel-in-progress: false
+
+env:
+  EDEN_URL: https://git.eden-emu.dev/eden-emu/eden.git
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Descargar Eden
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules "$EDEN_URL" /tmp/eden
+          echo "EDEN_SHA=$(git -C /tmp/eden rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Copiar el código de Eden (sin tocar lo propio de Austral)
+        run: |
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='/.github/' \
+            --exclude='/austral/' \
+            --exclude='/docs/superpowers/' \
+            --exclude='/README.md' \
+            /tmp/eden/ ./
+          # Eden trae su propio .gitignore (reemplaza el nuestro); le sumamos lo propio
+          grep -qx '.superpowers/' .gitignore 2>/dev/null || printf '\n.superpowers/\n' >> .gitignore
+          [ -f /tmp/eden/README.md ] && cp /tmp/eden/README.md austral/EDEN_README.md
+          echo "$EDEN_SHA" > austral/EDEN_COMMIT
+
+      - name: Guardar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "austral-bot"
+          git config user.email "austral-bot@users.noreply.github.com"
+          # -f: los submódulos de Eden pueden traer archivos que su .gitignore oculta
+          git add -A -f
+          if git diff --cached --quiet; then
+            echo "Eden no tiene cambios nuevos."
+            exit 0
+          fi
+          FIRST=$(git show HEAD:austral/EDEN_COMMIT >/dev/null 2>&1 && echo no || echo yes)
+          git commit -q -m "Eden ${EDEN_SHA:0:10}: importar código"
+          if [ "$FIRST" = "yes" ]; then
+            git push origin HEAD:main
+          else
+            BR="eden-sync-${EDEN_SHA:0:10}"
+            git push -f origin HEAD:"$BR"
+            gh pr create --base main --head "$BR" \
+              --title "Sincronizar con Eden ${EDEN_SHA:0:10}" \
+              --body "Cambios nuevos de Eden. Revisar que compile antes de fusionar." || true
+          fi

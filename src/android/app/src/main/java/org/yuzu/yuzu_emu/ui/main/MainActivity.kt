@@ -99,6 +99,11 @@ class MainActivity : AppCompatActivity(), ThemeProvider {
 
         setContentView(binding.root)
 
+        // Austral: intro animada al abrir la app (no al recrear la pantalla)
+        if (savedInstanceState == null) {
+            dev.austral.ui.intro.IntroHost.attach(this)
+        }
+
         if (savedInstanceState != null) {
             checkedDecryption = savedInstanceState.getBoolean(CHECKED_DECRYPTION)
         }

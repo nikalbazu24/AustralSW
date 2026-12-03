@@ -43,6 +43,12 @@ android {
     buildFeatures {
         viewBinding = true
         buildConfig = true // Austral: BuildConfig.SENTRY_DSN
+        compose = true // Austral: interfaz nueva en Jetpack Compose
+    }
+
+    // Austral: compilador de Compose compatible con Kotlin 1.9.20
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.4"
     }
 
     compileOptions {
@@ -354,6 +360,12 @@ dependencies {
     implementation("androidx.compose.ui:ui-text-android:1.7.8")
     implementation("net.swiftzer.semver:semver:2.0.0")
     implementation("io.sentry:sentry-android:8.0.0") // Austral: reporte de errores
+    // Austral: interfaz nueva
+    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
+    testImplementation("junit:junit:4.13.2")
 }
 
 fun runGitCommand(command: List<String>): String {

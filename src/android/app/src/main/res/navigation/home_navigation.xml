@@ -3,7 +3,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/home_navigation"
-    app:startDestination="@id/gamesFragment">
+    app:startDestination="@id/australLibraryFragment">
+
+    <!-- Austral: biblioteca nueva como pantalla de inicio -->
+    <fragment
+        android:id="@+id/australLibraryFragment"
+        android:name="dev.austral.ui.library.AustralLibraryFragment"
+        android:label="AustralLibraryFragment" />
 
     <fragment
         android:id="@+id/gamesFragment"
@@ -28,7 +34,7 @@
         android:label="FirstTimeSetupFragment" >
         <action
             android:id="@+id/action_firstTimeSetupFragment_to_gamesFragment"
-            app:destination="@id/gamesFragment"
+            app:destination="@id/australLibraryFragment"
             app:popUpTo="@id/firstTimeSetupFragment"
             app:popUpToInclusive="true" />
     </fragment>

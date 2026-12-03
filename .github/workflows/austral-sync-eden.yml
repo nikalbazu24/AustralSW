@@ -1,8 +1,5 @@
-# Trae el código de Eden al repositorio.
-# - La rama eden-vendor guarda copias limpias de Eden, una por sincronización.
-# - Primera vez (no existe austral/EDEN_COMMIT): importa directo a main y crea eden-vendor.
-# - Después: actualiza eden-vendor y abre un Pull Request eden-vendor -> main.
-#   Git fusiona con 3 vías, así los cambios propios de Austral se conservan.
+# Trae el código nuevo de Eden y propone fusionarlo sin pisar lo propio de Austral.
+# La lógica vive en austral/ci/sync-eden.sh (probada con austral/ci/test-sync-eden.sh).
 name: Austral · Sincronizar Eden
 
 on:
@@ -13,6 +10,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: sync-eden
@@ -28,61 +26,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
-      - name: Elegir rama de trabajo
-        run: |
-          if git ls-remote --exit-code origin eden-vendor >/dev/null; then
-            git checkout -B eden-vendor origin/eden-vendor
-            echo "FIRST=no" >> "$GITHUB_ENV"
-          elif [ -f austral/EDEN_COMMIT ]; then
-            BASE=$(git log --diff-filter=A --format=%H -- austral/EDEN_COMMIT | tail -n 1)
-            git checkout -B eden-vendor "$BASE"
-            echo "FIRST=no" >> "$GITHUB_ENV"
-          else
-            echo "FIRST=yes" >> "$GITHUB_ENV"
-          fi
+      - name: Probar la lógica de sincronización
+        run: bash austral/ci/test-sync-eden.sh
 
       - name: Descargar Eden
-        run: |
-          git clone --depth 1 --recurse-submodules --shallow-submodules "$EDEN_URL" /tmp/eden
-          echo "EDEN_SHA=$(git -C /tmp/eden rev-parse HEAD)" >> "$GITHUB_ENV"
+        run: git clone --depth 1 --recurse-submodules --shallow-submodules "$EDEN_URL" /tmp/eden
 
-      - name: Copiar el código de Eden (sin tocar lo propio de Austral)
-        run: |
-          rsync -a --delete \
-            --exclude='.git' \
-            --exclude='/.github/' \
-            --exclude='/austral/' \
-            --exclude='/docs/superpowers/' \
-            --exclude='/README.md' \
-            --exclude='/AGENTS.md' \
-            /tmp/eden/ ./
-          grep -qx '.superpowers/' .gitignore 2>/dev/null || printf '\n.superpowers/\n' >> .gitignore
-          mkdir -p austral
-          [ -f /tmp/eden/README.md ] && cp /tmp/eden/README.md austral/EDEN_README.md
-          [ -f /tmp/eden/AGENTS.md ] && cp /tmp/eden/AGENTS.md austral/EDEN_AGENTS.md
-          echo "$EDEN_SHA" > austral/EDEN_COMMIT
+      - name: Preparar la sincronización
+        id: sync
+        run: bash austral/ci/sync-eden.sh /tmp/eden
 
-      - name: Guardar
+      - name: Publicar rama y Pull Request
+        if: steps.sync.outputs.result == 'pr'
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.sync.outputs.branch }}
         run: |
-          git config user.name "austral-bot"
-          git config user.email "austral-bot@users.noreply.github.com"
-          # -f: los submódulos de Eden pueden traer archivos que su .gitignore oculta
-          git add -A -f
-          if git diff --cached --quiet; then
-            echo "Eden no tiene cambios nuevos."
-            exit 0
-          fi
-          git commit -q -m "Eden ${EDEN_SHA:0:10}: importar código"
-          if [ "$FIRST" = "yes" ]; then
-            git push origin HEAD:main HEAD:eden-vendor
+          git push origin eden-vendor
+          git push -f origin "$BRANCH"
+          EXISTING=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -z "$EXISTING" ]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "Sincronizar con Eden ($BRANCH)" \
+              --body "Cambios nuevos de Eden aplicados sobre main sin tocar lo propio de Austral. La compilación de prueba corre en la pestaña Actions sobre esta rama; fusionar cuando termine en verde."
           else
-            git push origin eden-vendor
-            gh pr create --base main --head eden-vendor \
-              --title "Sincronizar con Eden ${EDEN_SHA:0:10}" \
-              --body "Cambios nuevos de Eden. Revisar que compile antes de fusionar." \
-              || echo "Ya hay un Pull Request abierto; quedó actualizado."
+            echo "Pull Request #$EXISTING ya existe; la rama quedó actualizada."
           fi
+          gh workflow run austral-android.yml --ref "$BRANCH"

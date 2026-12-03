@@ -59,6 +59,7 @@ class YuzuApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        dev.austral.CrashReporting.init(this) // Austral: antes que todo lo demás
         application = this
         documentsTree = DocumentsTree()
         DirectoryInitialization.start()

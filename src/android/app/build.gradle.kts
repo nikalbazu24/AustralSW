@@ -42,6 +42,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true // Austral: BuildConfig.SENTRY_DSN
     }
 
     compileOptions {
@@ -63,11 +64,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.eden.eden_emulator"
+        applicationId = "dev.austral.emu" // Austral
         minSdk = 24
         targetSdk = 36
         versionName = getGitVersion()
         versionCode = autoVersion
+        // Austral: reporte de errores; vacío = desactivado
+        buildConfigField("String", "SENTRY_DSN", "\"${System.getenv("SENTRY_DSN") ?: ""}\"")
 
         externalNativeBuild {
             cmake {
@@ -182,12 +185,12 @@ android {
     flavorDimensions.add("version")
     productFlavors {
         create("mainline") {
-            manifestPlaceholders += mapOf("appNameBase" to "Eden")
+            manifestPlaceholders += mapOf("appNameBase" to "Austral")
             dimension = "version"
             isDefault = true
             minSdk = 33
 
-            resValue("string", "app_name_suffixed", "Eden")
+            resValue("string", "app_name_suffixed", "Austral")
 
             ndk {
                 abiFilters += listOf("arm64-v8a")
@@ -261,12 +264,12 @@ android {
     }
 
     productFlavors.all {
-        val currentName = manifestPlaceholders["appNameBase"] as? String ?: "Eden"
+        val currentName = manifestPlaceholders["appNameBase"] as? String ?: "Austral"
         val suffix = if (isNightly) " Nightly" else ""
 
         // apply nightly suffix I/A
         resValue("string", "app_name_suffixed", "$currentName$suffix")
-        resValue("string", "app_name", "Eden$suffix")
+        resValue("string", "app_name", "Austral$suffix")
     }
 
     sourceSets {
@@ -350,6 +353,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics-android:1.7.8")
     implementation("androidx.compose.ui:ui-text-android:1.7.8")
     implementation("net.swiftzer.semver:semver:2.0.0")
+    implementation("io.sentry:sentry-android:8.0.0") // Austral: reporte de errores
 }
 
 fun runGitCommand(command: List<String>): String {

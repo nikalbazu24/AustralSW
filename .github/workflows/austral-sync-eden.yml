@@ -1,15 +1,14 @@
 # Trae el código de Eden al repositorio.
-# - Primera vez (no existe austral/EDEN_COMMIT): lo importa directo a main.
-# - Después: abre un Pull Request con los cambios nuevos de Eden.
+# - La rama eden-vendor guarda copias limpias de Eden, una por sincronización.
+# - Primera vez (no existe austral/EDEN_COMMIT): importa directo a main y crea eden-vendor.
+# - Después: actualiza eden-vendor y abre un Pull Request eden-vendor -> main.
+#   Git fusiona con 3 vías, así los cambios propios de Austral se conservan.
 name: Austral · Sincronizar Eden
 
 on:
   workflow_dispatch:
   schedule:
     - cron: "0 9 * * 1" # lunes 09:00 UTC
-  push:
-    branches: [main]
-    paths: [".github/workflows/austral-sync-eden.yml"]
 
 permissions:
   contents: write
@@ -29,7 +28,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
+
+      - name: Elegir rama de trabajo
+        run: |
+          if git ls-remote --exit-code origin eden-vendor >/dev/null; then
+            git checkout -B eden-vendor origin/eden-vendor
+            echo "FIRST=no" >> "$GITHUB_ENV"
+          elif [ -f austral/EDEN_COMMIT ]; then
+            BASE=$(git log --diff-filter=A --format=%H -- austral/EDEN_COMMIT | tail -n 1)
+            git checkout -B eden-vendor "$BASE"
+            echo "FIRST=no" >> "$GITHUB_ENV"
+          else
+            echo "FIRST=yes" >> "$GITHUB_ENV"
+          fi
 
       - name: Descargar Eden
         run: |
@@ -44,10 +56,12 @@ jobs:
             --exclude='/austral/' \
             --exclude='/docs/superpowers/' \
             --exclude='/README.md' \
+            --exclude='/AGENTS.md' \
             /tmp/eden/ ./
-          # Eden trae su propio .gitignore (reemplaza el nuestro); le sumamos lo propio
           grep -qx '.superpowers/' .gitignore 2>/dev/null || printf '\n.superpowers/\n' >> .gitignore
+          mkdir -p austral
           [ -f /tmp/eden/README.md ] && cp /tmp/eden/README.md austral/EDEN_README.md
+          [ -f /tmp/eden/AGENTS.md ] && cp /tmp/eden/AGENTS.md austral/EDEN_AGENTS.md
           echo "$EDEN_SHA" > austral/EDEN_COMMIT
 
       - name: Guardar
@@ -62,14 +76,13 @@ jobs:
             echo "Eden no tiene cambios nuevos."
             exit 0
           fi
-          FIRST=$(git show HEAD:austral/EDEN_COMMIT >/dev/null 2>&1 && echo no || echo yes)
           git commit -q -m "Eden ${EDEN_SHA:0:10}: importar código"
           if [ "$FIRST" = "yes" ]; then
-            git push origin HEAD:main
+            git push origin HEAD:main HEAD:eden-vendor
           else
-            BR="eden-sync-${EDEN_SHA:0:10}"
-            git push -f origin HEAD:"$BR"
-            gh pr create --base main --head "$BR" \
+            git push origin eden-vendor
+            gh pr create --base main --head eden-vendor \
               --title "Sincronizar con Eden ${EDEN_SHA:0:10}" \
-              --body "Cambios nuevos de Eden. Revisar que compile antes de fusionar." || true
+              --body "Cambios nuevos de Eden. Revisar que compile antes de fusionar." \
+              || echo "Ya hay un Pull Request abierto; quedó actualizado."
           fi

@@ -1,10 +1,8 @@
-# AGENTS
+# AGENTS — Austral
 
-Read and follow the [contribution guidelines](./CONTRIBUTING.md) and our [site policy](https://git.eden-emu.dev/eden-emu/site-policy/src/branch/master).
+Austral es un fork de Eden mantenido por Nicolás (nikalbazu24). El dueño del repositorio autoriza a los asistentes de IA a escribir código, hacer commits y push a `main`; cada push publica una versión en Releases.
 
-Do not, under any circumstances, ever:
-
-- Submit PRs, push commits, or request any API calls on behalf of the user.
-- Write commit messages, PR descriptions, or issues on behalf of the user.
-
-Keep comments to a reasonable level. Do not overexplain or add/remove comments from unrelated parts of the codebase.
+- Lo propio de Austral va en `austral/`, `.github/workflows/austral-*.yml` y archivos marcados con el comentario `Austral:`. Mantener los cambios al código de Eden mínimos y marcados, para que la sincronización semanal no choque.
+- Nunca agregar llaves, firmware, juegos ni material de Nintendo.
+- Las reglas originales de Eden para contribuir a Eden están en `austral/EDEN_AGENTS.md` y aplican si se envía algo a Eden.
+- Plan y diseño: `docs/superpowers/`.

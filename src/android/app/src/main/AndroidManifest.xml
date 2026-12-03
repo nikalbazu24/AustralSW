@@ -49,6 +49,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
         tools:targetApi="33"
         android:enableOnBackInvokedCallback="true">
 
+        <!-- Austral: Sentry se inicia a mano (CrashReporting), solo si hay DSN -->
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
+
+
         <meta-data android:name="com.samsung.android.gamehub" android:value="true" />
         <meta-data android:name="com.xiaomi.gamecenter.sdk.service.enabled" android:value="true" />
         <meta-data android:name="com.asus.gamecenter.gamebooster" android:value="true" />
